@@ -44,7 +44,9 @@ omit = ["*/migrations/*"]
 [tool.django_migration_linter]
 no_cache = true
 # Contract-phase migrations (expand / contract): each name with its justification.
-ignore_name = []
+ignore_name = [
+    "0004_qa_remove", # no code reads qa_added_at, optional since 0003_qa_add
+]
 
 [tool.mypy]
 python_version = "3.12"

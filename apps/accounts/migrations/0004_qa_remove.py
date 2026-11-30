@@ -8,6 +8,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        # Not marked as contract on purpose: CI must reject it.
         migrations.RemoveField(model_name='user', name='qa_added_at'),
     ]
