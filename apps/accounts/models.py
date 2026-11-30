@@ -69,6 +69,7 @@ class User(AbstractUser):
     policies_accepted_at = models.DateTimeField(
         POLICIES_ACCEPTED_AT_LABEL, null=True, blank=True
     )
+    qa_rollback_at = models.DateTimeField(null=True, blank=True)
 
     USERNAME_FIELD = 'username'
     REQUIRED_FIELDS: ClassVar[list[str]] = []
