@@ -5,6 +5,8 @@ from rest_framework import exceptions
 from rest_framework.request import Request
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
+from apps.core.constants import RATE_LIMITED_CODE
+
 # DRF imports this module (DEFAULT_THROTTLE_CLASSES) while it defines APIView, so
 # APIView may only be imported for type checking here.
 if TYPE_CHECKING:
@@ -12,11 +14,14 @@ if TYPE_CHECKING:
 
 
 class RateLimited(exceptions.Throttled):
-    """A request limit that answers with its own message."""
+    """A request limit that answers with its own message, and its code if it has one."""
 
-    def __init__(self, message: str, wait: float | None) -> None:
+    def __init__(
+        self, message: str, wait: float | None, code: str = RATE_LIMITED_CODE
+    ) -> None:
         super().__init__(wait=wait)
         self.message = message
+        self.code = code
 
 
 class BaseAnonRateThrottle(AnonRateThrottle):

@@ -35,11 +35,13 @@ from apps.accounts.constants import (
     PHONE_COUNTRY_INVALID,
     PHONE_DIGITS_ONLY,
     PHONE_INVALID,
+    PHONE_INVALID_CODE,
     PHONE_INVALID_PREFIX,
     USERNAME_ACCENTED_LETTERS,
     USERNAME_HAS_ACCENTS,
     USERNAME_HAS_SPACES,
     USERNAME_INVALID_CHARACTERS,
+    USERNAME_INVALID_CODE,
     USERNAME_LEADING_LETTERS,
     USERNAME_LEADING_LETTERS_MISSING,
     USERNAME_LENGTH,
@@ -74,7 +76,7 @@ def validate_username(value: str) -> None:
     """Every condition the username breaks, each with its own message."""
     shortest, longest = USERNAME_LENGTH
     if len(value) > longest:
-        raise ValidationError(USERNAME_TOO_LONG)
+        raise ValidationError(USERNAME_TOO_LONG, code=USERNAME_INVALID_CODE)
     leading = value[:USERNAME_LEADING_LETTERS]
     conditions = (
         (any(character.isspace() for character in value), USERNAME_HAS_SPACES),
@@ -92,7 +94,11 @@ def validate_username(value: str) -> None:
             USERNAME_TOO_SHORT.format(missing=shortest - len(value)),
         ),
     )
-    errors = [message for broken, message in conditions if broken]
+    errors = [
+        ValidationError(message, code=USERNAME_INVALID_CODE)
+        for broken, message in conditions
+        if broken
+    ]
     if errors:
         raise ValidationError(errors)
 
@@ -100,13 +106,15 @@ def validate_username(value: str) -> None:
 def validate_phone(value: str) -> None:
     """A cellphone in E.164 that follows its country's numbering."""
     if not re.fullmatch(E164_PATTERN, value):
-        raise ValidationError(PHONE_DIGITS_ONLY)
+        raise ValidationError(PHONE_DIGITS_ONLY, code=PHONE_INVALID_CODE)
     region = _region_of(value)
     numbering = _mobile_numbering(region)
     if region is None or numbering is None:
-        raise ValidationError(PHONE_COUNTRY_INVALID)
+        raise ValidationError(PHONE_COUNTRY_INVALID, code=PHONE_INVALID_CODE)
     if not _is_mobile(value):
-        raise ValidationError(_numbering_hint(region, *numbering))
+        raise ValidationError(
+            _numbering_hint(region, *numbering), code=PHONE_INVALID_CODE
+        )
 
 
 @cache

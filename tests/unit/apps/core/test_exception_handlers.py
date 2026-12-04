@@ -7,6 +7,8 @@ from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404
 from rest_framework import exceptions
+from rest_framework.exceptions import ErrorDetail
+from rest_framework_simplejwt.exceptions import InvalidToken
 
 from apps.core.constants import (
     INTERNAL_ERROR_CODE,
@@ -24,7 +26,12 @@ from apps.core.exception_handlers import (
     not_found_view,
     server_error_view,
 )
-from apps.core.exceptions import ApplicationError, ServiceUnavailableError
+from apps.core.exceptions import (
+    ApplicationError,
+    ServiceUnavailableError,
+    TooManyRequestsError,
+    UnauthorizedError,
+)
 from apps.core.middleware import current_request_id
 from apps.core.throttles import RateLimited
 
@@ -73,6 +80,63 @@ def test_application_error_subclass_uses_its_own_status():
     assert_error_envelope(
         response, HTTPStatus.SERVICE_UNAVAILABLE, ERROR_MESSAGE, {'code': ERROR_CODE}
     )
+
+
+def test_an_unauthorized_error_asks_for_a_bearer_token():
+    response = handle(UnauthorizedError(ERROR_MESSAGE, ERROR_CODE))
+
+    assert_error_envelope(
+        response, HTTPStatus.UNAUTHORIZED, ERROR_MESSAGE, {'code': ERROR_CODE}
+    )
+    assert response['WWW-Authenticate'] == 'Bearer realm="api"'
+
+
+def test_a_too_many_requests_error_says_when_to_come_back():
+    response = handle(TooManyRequestsError(ERROR_MESSAGE, ERROR_CODE, retry_after=90))
+
+    assert_error_envelope(
+        response, HTTPStatus.TOO_MANY_REQUESTS, ERROR_MESSAGE, {'code': ERROR_CODE}
+    )
+    assert response['Retry-After'] == '90'
+
+
+def test_a_validation_error_with_only_content_codes_answers_422():
+    errors = {
+        'identifier': [
+            ErrorDetail(ERROR_MESSAGE, code='invalid_username'),
+            ErrorDetail(ERROR_MESSAGE, code='max_length'),
+        ]
+    }
+
+    response = handle(exceptions.ValidationError(errors))
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert response.data['detail'] == {'code': VALIDATION_ERROR_CODE, 'fields': errors}
+
+
+def test_a_django_validation_error_keeps_its_content_codes():
+    error = DjangoValidationError(
+        {'identifier': [DjangoValidationError(ERROR_MESSAGE, code='invalid_phone')]}
+    )
+
+    response = handle(error)
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+@pytest.mark.parametrize(
+    'shape_code',
+    ['required', 'blank', 'null', 'invalid', 'null_characters_not_allowed'],
+)
+def test_a_validation_error_with_a_shape_code_answers_400(shape_code):
+    errors = {
+        'identifier': [ErrorDetail(ERROR_MESSAGE, code='invalid_username')],
+        'password': [ErrorDetail(ERROR_MESSAGE, code=shape_code)],
+    }
+
+    response = handle(exceptions.ValidationError(errors))
+
+    assert response.status_code == HTTPStatus.BAD_REQUEST
 
 
 def test_drf_validation_error_puts_errors_under_fields():
@@ -151,6 +215,22 @@ def test_every_credential_failure_answers_one_single_message(exc):
     assert response.data['message'] == UNAUTHENTICATED_MESSAGE
 
 
+@pytest.mark.parametrize(
+    ('exc', 'code'),
+    [
+        (exceptions.NotAuthenticated(), 'not_authenticated'),
+        (exceptions.AuthenticationFailed(), 'authentication_failed'),
+        (InvalidToken(), 'authentication_failed'),
+    ],
+)
+def test_every_private_api_answers_one_of_two_credential_codes(exc, code):
+    response = handle(exc)
+
+    assert_error_envelope(
+        response, HTTPStatus.UNAUTHORIZED, UNAUTHENTICATED_MESSAGE, {'code': code}
+    )
+
+
 def test_a_limit_without_its_own_message_answers_the_generic_one():
     response = handle(exceptions.Throttled(wait=30))
 
@@ -173,6 +253,12 @@ def test_a_limit_with_its_own_message_answers_it():
         {'code': RATE_LIMITED_CODE},
     )
     assert response['Retry-After'] == '3600'
+
+
+def test_a_limit_with_its_own_code_answers_it():
+    response = handle(RateLimited(ERROR_MESSAGE, wait=60, code=ERROR_CODE))
+
+    assert response.data['detail'] == {'code': ERROR_CODE}
 
 
 @pytest.mark.parametrize(

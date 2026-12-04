@@ -10,25 +10,31 @@ from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.constants import (
+    LOGIN_HOURLY_LIMIT_REACHED,
+    LOGIN_HOURLY_LIMIT_REACHED_CODE,
     SIGNUP_HOURLY_LIMIT_REACHED,
     SIGNUP_MONTHLY_LIMIT_REACHED,
 )
 from apps.core.constants import BUSINESS_TIME_ZONE
 
 
-class SignupHourlyThrottle(SimpleRateThrottle):
-    """R8, L6: sign-up requests of a device (its IP) in the last hour."""
-
-    scope = 'signup_hourly'
-
-    def get_rate(self) -> str:
-        return f'{settings.SIGNUP_RATE_PER_HOUR}/hour'
+class DeviceRateThrottle(SimpleRateThrottle):
+    """A limit per device (its IP), signed in or not."""
 
     def get_cache_key(self, request: Request, view: APIView) -> str:
         return self.cache_format % {
             'scope': self.scope,
             'ident': self.get_ident(request),
         }
+
+
+class SignupHourlyThrottle(DeviceRateThrottle):
+    """R8, L6: sign-up requests of a device in the last hour."""
+
+    scope = 'signup_hourly'
+
+    def get_rate(self) -> str:
+        return f'{settings.SIGNUP_RATE_PER_HOUR}/hour'
 
     @property
     def message(self) -> str:
@@ -63,16 +69,24 @@ class SignupMonthlyThrottle(BaseThrottle):
         return (start_of_month + timedelta(days=32)).replace(day=1)
 
 
-class UsernameCheckThrottle(SimpleRateThrottle):
-    """Checks of a username by a device (its IP) per minute; the generic message."""
+class UsernameCheckThrottle(DeviceRateThrottle):
+    """Checks of a username by a device per minute; the generic message."""
 
     scope = 'username_check'
 
     def get_rate(self) -> str:
         return f'{settings.USERNAME_CHECK_RATE_PER_MINUTE}/min'
 
-    def get_cache_key(self, request: Request, view: APIView) -> str:
-        return self.cache_format % {
-            'scope': self.scope,
-            'ident': self.get_ident(request),
-        }
+
+class LoginHourlyThrottle(DeviceRateThrottle):
+    """R12, L7: sign-in requests of a device in the last hour, right or wrong."""
+
+    scope = 'login_hourly'
+    code = LOGIN_HOURLY_LIMIT_REACHED_CODE
+
+    def get_rate(self) -> str:
+        return f'{settings.LOGIN_RATE_PER_HOUR}/hour'
+
+    @property
+    def message(self) -> str:
+        return LOGIN_HOURLY_LIMIT_REACHED.format(support_email=settings.SUPPORT_EMAIL)

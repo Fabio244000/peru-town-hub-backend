@@ -28,6 +28,13 @@ UUID_LABEL = 'identificador público'
 PHONE_LABEL = 'celular'
 PHONE_STATUS_LABEL = 'estado del celular'
 POLICIES_ACCEPTED_AT_LABEL = 'aceptó las políticas'
+FAILED_LOGINS_LABEL = 'intentos fallidos del día'
+FAILED_LOGINS_ON_LABEL = 'día de los intentos fallidos'
+SESSION_USER_LABEL = 'usuario'
+SESSION_EXPIRES_AT_LABEL = 'vence'
+SESSION_REVOKED_AT_LABEL = 'cerrada'
+SESSION_VERBOSE_NAME = 'sesión'
+SESSION_VERBOSE_NAME_PLURAL = 'sesiones'
 
 # EN1: names.
 FIRST_NAMES_REQUIRED = 'Escribe tus nombres.'
@@ -92,5 +99,39 @@ SIGNUP_MONTHLY_LIMIT_REACHED = (
     'próximo mes. ¿Necesitas ayuda? Escríbenos a {support_email}'
 )
 
+# Codes of the format validators: of content, so they answer 422.
+USERNAME_INVALID_CODE = 'invalid_username'
+PHONE_INVALID_CODE = 'invalid_phone'
+
 # R7: the session.
 TOKEN_TYPE = 'Bearer'
+# The claim of both tokens that names their session.
+SESSION_CLAIM = 'sid'
+PURGE_SESSIONS_SWITCH = 'purge_sessions'
+PURGE_SESSIONS_HELP = (
+    'Borra las sesiones cerradas o vencidas y los tokens vencidos, si su interruptor '
+    'está encendido'
+)
+ATTEMPTS_AND_POLICIES_LABEL = 'Políticas e intentos de inicio de sesión'
+
+# Sign in: R5, R11 and R12.
+# What the schema shows of a required text: trimmed, it is never empty.
+NOT_BLANK_PATTERN = r'\S'
+IDENTIFIER_REQUIRED = 'Escribe tu nombre de usuario o tu celular.'
+SIGN_IN_PASSWORD_REQUIRED = 'Escribe tu contraseña.'
+PHONE_COUNTRY_CODE_MISSING = (
+    'Si es tu celular, empieza con el código de tu país, por ejemplo +51.'
+)
+INVALID_CREDENTIALS = (
+    'Tu usuario, celular o contraseña no coinciden. Revísalos e inténtalo de nuevo.'
+)
+INVALID_CREDENTIALS_CODE = 'invalid_credentials'
+LOGIN_ATTEMPTS_EXHAUSTED = (
+    'Ya no puedes intentarlo hoy. Vuelve mañana o escríbenos a {support_email}'
+)
+LOGIN_ATTEMPTS_EXHAUSTED_CODE = 'login_attempts_exhausted'
+LOGIN_HOURLY_LIMIT_REACHED = (
+    'Desde este dispositivo se intentó entrar muchas veces. Inténtalo de nuevo en una '
+    'hora. ¿Necesitas ayuda? Escríbenos a {support_email}'
+)
+LOGIN_HOURLY_LIMIT_REACHED_CODE = 'login_rate_limited'

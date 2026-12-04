@@ -13,6 +13,9 @@ from hypothesis import settings
 from config.wsgi import application
 
 schema = schemathesis.openapi.from_wsgi(reverse('schema'), application)
+# What no HTTP client sends: null characters (DRF rejects them by design, a 400 of
+# shape) and lone surrogates (not valid UTF-8).
+schema.config.generation.update(allow_x00=False, codec='utf-8')
 
 
 @pytest.fixture(autouse=True)

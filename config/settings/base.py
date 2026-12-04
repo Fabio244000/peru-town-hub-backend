@@ -101,6 +101,8 @@ CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
         'LOCATION': 'django_cache',
+        # With the default (300) the cache drops counters and lets limits through.
+        'OPTIONS': {'MAX_ENTRIES': 10000},
     }
 }
 
@@ -113,7 +115,7 @@ REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'EXCEPTION_HANDLER': 'apps.core.exception_handlers.custom_exception_handler',
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'apps.accounts.authentication.SessionJWTAuthentication',
     ],
     # Deny by default: a public API says so (conventions/security.md §2).
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
@@ -162,11 +164,13 @@ LOGGING: dict[str, Any] = {
 }
 
 
-# Accounts (ticket xa367ije83, §9.8)
+# Accounts
 SUPPORT_EMAIL = env('SUPPORT_EMAIL')
 JWT_SIGNING_KEY = env('JWT_SIGNING_KEY')
-JWT_ACCESS_TOKEN_MINUTES = env.int('JWT_ACCESS_TOKEN_MINUTES', default=15)
-JWT_REFRESH_TOKEN_DAYS = env.int('JWT_REFRESH_TOKEN_DAYS', default=7)
+JWT_ACCESS_TOKEN_MINUTES = env.int('JWT_ACCESS_TOKEN_MINUTES', default=30)
+JWT_REFRESH_TOKEN_MINUTES = env.int('JWT_REFRESH_TOKEN_MINUTES', default=10080)
+LOGIN_FAILED_ATTEMPTS_PER_DAY = env.int('LOGIN_FAILED_ATTEMPTS_PER_DAY', default=4)
+LOGIN_RATE_PER_HOUR = env.int('LOGIN_RATE_PER_HOUR', default=20)
 SIGNUP_RATE_PER_HOUR = env.int('SIGNUP_RATE_PER_HOUR', default=10)
 SIGNUP_RATE_PER_MONTH = env.int('SIGNUP_RATE_PER_MONTH', default=100)
 USERNAME_CHECK_RATE_PER_MINUTE = env.int('USERNAME_CHECK_RATE_PER_MINUTE', default=60)
@@ -175,7 +179,7 @@ API_USER_RATE_PER_MINUTE = env.int('API_USER_RATE_PER_MINUTE', default=240)
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=JWT_ACCESS_TOKEN_MINUTES),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=JWT_REFRESH_TOKEN_DAYS),
+    'REFRESH_TOKEN_LIFETIME': timedelta(minutes=JWT_REFRESH_TOKEN_MINUTES),
     'ROTATE_REFRESH_TOKENS': True,
     'BLACKLIST_AFTER_ROTATION': True,
     'UPDATE_LAST_LOGIN': False,
