@@ -22,6 +22,8 @@ NEW_COMPOSE='docker-compose.new.yml'
 STABLE_COMPOSE='docker-compose.stable.yml'
 ENV_BACKUP='.env.previous'
 IRREVERSIBLE_EXIT_CODE=3 # migration_state restore: a migration cannot go back
+PURGE_CRON='/etc/cron.d/peru-town-hub-purge-sessions'
+PURGE_TAG='peru-town-hub-purge-sessions'
 
 cd "$(dirname "$0")"
 export ECR_IMAGE AWS_REGION
@@ -167,6 +169,21 @@ after_change_failure() {
     fi
 }
 
+# The daily purge of sessions, at 04:00 in Lima (09:00 UTC, the host's time), with
+# the image just verified. Only a succeeded deploy writes it, so a rollback keeps the
+# one of the stable version. The container logs go to CloudWatch; cron's, to syslog.
+install_purge_cron() {
+    echo "Installing the daily purge of sessions ($PURGE_CRON)"
+    local env="ECR_IMAGE=$ECR_IMAGE IMAGE_TAG=$IMAGE_TAG AWS_REGION=$AWS_REGION"
+    local command="docker compose -f $RUNNING_COMPOSE run --rm -T web"
+    command+=' python manage.py purge_sessions'
+    printf '%s\n' \
+        'SHELL=/bin/bash' \
+        "0 9 * * * root cd $PWD && $env $command 2>&1 | logger -t $PURGE_TAG" \
+        > "$PURGE_CRON"
+    chmod 644 "$PURGE_CRON"
+}
+
 # Runs once, in this shell only (subshells do not inherit an EXIT trap).
 on_exit() {
     local code=$?
@@ -188,4 +205,5 @@ change
 if ! healthy; then exit 1; fi
 phase=succeeded
 docker image prune --force
+install_purge_cron
 result "Succeeded: $IMAGE_TAG is running."

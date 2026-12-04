@@ -17,6 +17,9 @@ SHARED_MODULES = {'core', 'common'}
 MODULE_TEST_DIRS = ('tests/unit/apps', 'tests/integration/apps')
 E2E_DIR = 'tests/e2e'
 
+# A relation declared by string depends on its model without importing it.
+RELATION_FIELDS = frozenset({'ForeignKey', 'OneToOneField', 'ManyToManyField'})
+
 
 def select_tests(changed_files: Iterable[str], root: Path) -> list[str]:
     modules = set()
@@ -69,9 +72,31 @@ def _apps_modules_in(node: ast.AST) -> set[str]:
         names = [f'apps.{alias.name}' for alias in node.names]
     elif isinstance(node, ast.ImportFrom) and node.module:
         names = [node.module]
+    elif isinstance(node, ast.Call) and _called_name(node) in RELATION_FIELDS:
+        names = [f'apps.{model.split(".")[0]}' for model in _related_models(node)]
     else:
         return set()
     return {name.split('.')[1] for name in names if name.startswith('apps.')}
+
+
+def _called_name(node: ast.Call) -> str | None:
+    if isinstance(node.func, ast.Attribute):
+        return node.func.attr
+    if isinstance(node.func, ast.Name):
+        return node.func.id
+    return None
+
+
+def _related_models(node: ast.Call) -> list[str]:
+    """The models a relation declares by string: '<app_label>.<Model>'."""
+    targets = node.args[:1] + [k.value for k in node.keywords if k.arg == 'to']
+    return [
+        target.value
+        for target in targets
+        if isinstance(target, ast.Constant)
+        and isinstance(target.value, str)
+        and '.' in target.value
+    ]
 
 
 def _with_dependents(modules: set[str], dependents: dict[str, set[str]]) -> set[str]:

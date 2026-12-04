@@ -6,8 +6,6 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from rest_framework_simplejwt.settings import api_settings as jwt_settings
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.constants import (
     FIRST_NAMES_REQUIRED,
@@ -21,8 +19,9 @@ from apps.accounts.constants import (
     USERNAME_TAKEN_CODE,
     PhoneStatus,
 )
-from apps.accounts.dtos import NewAccount, RegisteredAccount, SessionTokens
+from apps.accounts.dtos import NewAccount, RegisteredAccount
 from apps.accounts.models import User
+from apps.accounts.services.sessions import SessionService
 from apps.accounts.validators import (
     normalize_person_name,
     validate_person_name,
@@ -123,15 +122,8 @@ class AccountRegistrationService:
             phone=user.phone or '',
             phone_status=user.phone_status,
             created_at=user.date_joined,
-            tokens=self._tokens(user),
-        )
-
-    def _tokens(self, user: User) -> SessionTokens:
-        refresh = RefreshToken.for_user(user)
-        return SessionTokens(
-            access=str(refresh.access_token),
-            refresh=str(refresh),
-            expires_in=int(jwt_settings.ACCESS_TOKEN_LIFETIME.total_seconds()),
+            # R10: signing up opens a session with the same rules as signing in.
+            tokens=SessionService().open(user=user),
         )
 
 

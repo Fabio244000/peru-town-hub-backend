@@ -7,7 +7,7 @@ type = layers
 containers =
     apps.*
 layers =
-    (apis) : (serializers) : (apidocs) : (urls) : (admin) : (management)
+    (apis) : (serializers) : (apidocs) : (urls) : (admin) : (management) : (authentication)
     (services) : (selectors)
     (models)
 

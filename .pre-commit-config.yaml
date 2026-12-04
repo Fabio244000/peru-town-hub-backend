@@ -16,9 +16,11 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
     hooks:
+      # Without cache: a cached result hid import errors that the CI saw.
       - id: ruff
-        args: [ --fix ]
+        args: [ --fix, --no-cache ]
       - id: ruff-format
+        args: [ --no-cache ]
 
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.12

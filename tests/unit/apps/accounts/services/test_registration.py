@@ -39,7 +39,7 @@ from apps.accounts.constants import (
     PhoneStatus,
 )
 from apps.accounts.dtos import NewAccount, RegisteredAccount
-from apps.accounts.services import AccountRegistrationService
+from apps.accounts.services.registration import AccountRegistrationService
 from apps.core.constants import JWT_AUDIENCE, JWT_ISSUER
 from apps.core.exceptions import ConflictError
 
@@ -319,7 +319,7 @@ def test_signs_the_person_in_with_tokens_that_name_its_public_uuid(stored_accoun
     refresh = RefreshToken(registered.tokens.refresh)
     assert access['user_id'] == str(stored_account('rosaquispe2026')['uuid'])
     assert (access['iss'], access['aud']) == (JWT_ISSUER, JWT_AUDIENCE)
-    assert access['exp'] - access['iat'] == registered.tokens.expires_in == 15 * 60
+    assert access['exp'] - access['iat'] == registered.tokens.expires_in == 30 * 60
     assert refresh['exp'] - refresh['iat'] == timedelta(days=7).total_seconds()
 
 

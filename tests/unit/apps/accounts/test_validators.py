@@ -2,6 +2,7 @@ import re
 from collections.abc import Callable
 
 import phonenumbers
+import pytest
 from django.core.exceptions import ValidationError
 from hypothesis import given
 from hypothesis import strategies as st
@@ -9,6 +10,8 @@ from hypothesis import strategies as st
 from apps.accounts.constants import (
     PERSON_NAME_LENGTH,
     PERSON_NAME_PATTERN,
+    PHONE_INVALID_CODE,
+    USERNAME_INVALID_CODE,
     USERNAME_PATTERN,
 )
 from apps.accounts.validators import (
@@ -59,3 +62,18 @@ def test_every_region_with_its_own_numbering_has_its_spanish_name():
         region for region in phonenumbers.SUPPORTED_REGIONS if not names.get(region)
     }
     assert without_name == set()
+
+
+@pytest.mark.parametrize(
+    ('validator', 'value', 'code'),
+    [
+        (validate_username, 'ro2s aquispé', USERNAME_INVALID_CODE),
+        (validate_phone, '+51abc', PHONE_INVALID_CODE),
+        (validate_phone, '+5198765432', PHONE_INVALID_CODE),
+    ],
+)
+def test_a_format_error_carries_its_content_code(validator, value, code):
+    with pytest.raises(ValidationError) as exc_info:
+        validator(value)
+
+    assert {error.code for error in exc_info.value.error_list} == {code}

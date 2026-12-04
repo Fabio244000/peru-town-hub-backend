@@ -46,12 +46,14 @@ def error_envelope_schema(
 ERROR_CODE_DETAIL = inline_serializer(
     name='ErrorCodeDetail', fields={'code': serializers.CharField()}
 )
+# A 400 is also a body that cannot be read (`parse_error`): only its code.
 VALIDATION_ERROR_DETAIL = inline_serializer(
     name='ValidationErrorDetail',
     fields={
         'code': serializers.CharField(),
         'fields': serializers.DictField(
-            child=serializers.ListField(child=serializers.CharField())
+            child=serializers.ListField(child=serializers.CharField()),
+            required=False,
         ),
     },
 )
@@ -83,10 +85,15 @@ def error_example(
     )
 
 
-def validation_example(name: str, fields: dict[str, list[str]]) -> OpenApiExample:
+def validation_example(
+    name: str,
+    fields: dict[str, list[str]],
+    status: int = HTTPStatus.BAD_REQUEST,
+) -> OpenApiExample:
+    """A 400 (shape) or, with its status, a 422 (content)."""
     return error_example(
         name,
-        HTTPStatus.BAD_REQUEST,
+        status,
         VALIDATION_ERROR_MESSAGE,
         {'code': VALIDATION_ERROR_CODE, 'fields': fields},
     )

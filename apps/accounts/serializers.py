@@ -1,15 +1,18 @@
+from django.core.validators import RegexValidator
 from rest_framework import serializers
 
 from apps.accounts.constants import (
     FIRST_NAMES_REQUIRED,
+    IDENTIFIER_REQUIRED,
     LAST_NAMES_REQUIRED,
+    NOT_BLANK_PATTERN,
     PASSWORD_REQUIRED,
     PHONE_REQUIRED,
     POLICIES_NOT_ACCEPTED,
+    SIGN_IN_PASSWORD_REQUIRED,
     TOKEN_TYPE,
     USERNAME_REQUIRED,
 )
-from apps.accounts.dtos import RegisteredAccount
 from apps.common.serializers import UtcDateTimeField
 
 
@@ -43,20 +46,52 @@ class AccountCreateInputSerializer(serializers.Serializer):
         return accepted
 
 
-class AccountCreateOutputSerializer(serializers.Serializer):
+class SessionTokensOutputSerializer(serializers.Serializer):
+    """The tokens of a session, under `tokens` of what is serialized."""
+
+    access_token = serializers.CharField(source='tokens.access')
+    refresh_token = serializers.CharField(source='tokens.refresh')
+    token_type = serializers.SerializerMethodField()
+    expires_in = serializers.IntegerField(source='tokens.expires_in')
+
+    def get_token_type(self, session: object) -> str:
+        return TOKEN_TYPE
+
+
+class AccountCreateOutputSerializer(SessionTokensOutputSerializer):
     username = serializers.CharField()
     first_names = serializers.CharField()
     last_names = serializers.CharField()
     phone = serializers.CharField()
     phone_status = serializers.CharField()
     created_at = UtcDateTimeField()
-    access_token = serializers.CharField(source='tokens.access')
-    refresh_token = serializers.CharField(source='tokens.refresh')
-    token_type = serializers.SerializerMethodField()
-    expires_in = serializers.IntegerField(source='tokens.expires_in')
 
-    def get_token_type(self, account: RegisteredAccount) -> str:
-        return TOKEN_TYPE
+
+class SessionLoginInputSerializer(serializers.Serializer):
+    """Presence only: the format of the identifier is the service's (R2, R3)."""
+
+    identifier = serializers.CharField(
+        validators=[RegexValidator(NOT_BLANK_PATTERN)],
+        error_messages={'required': IDENTIFIER_REQUIRED, 'blank': IDENTIFIER_REQUIRED},
+    )
+    # Not trimmed: it is compared as it was written (R4).
+    password = serializers.CharField(
+        trim_whitespace=False,
+        error_messages={
+            'required': SIGN_IN_PASSWORD_REQUIRED,
+            'blank': SIGN_IN_PASSWORD_REQUIRED,
+        },
+    )
+
+
+class SessionLoginOutputSerializer(SessionTokensOutputSerializer):
+    username = serializers.CharField()
+
+
+class SessionRefreshInputSerializer(serializers.Serializer):
+    refresh_token = serializers.CharField(
+        validators=[RegexValidator(NOT_BLANK_PATTERN)]
+    )
 
 
 class UsernameAvailabilityInputSerializer(serializers.Serializer):

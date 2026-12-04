@@ -50,6 +50,8 @@ def test_runs_the_tests_of_a_module_whose_tests_changed(tmp_path):
         'from apps.locations.services import LocationCatalogService\n',
         'import apps.locations.models\n',
         'from apps import locations\n',
+        "district = models.ForeignKey('locations.District', on_delete=PROTECT)\n",
+        "district = models.OneToOneField(to='locations.District')\n",
     ],
 )
 def test_adds_the_modules_that_depend_on_the_changed_one(tmp_path, import_line):

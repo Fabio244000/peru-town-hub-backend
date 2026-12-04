@@ -11,12 +11,14 @@ from rest_framework.serializers import as_serializer_error
 from rest_framework.views import exception_handler, set_rollback
 
 from apps.core.constants import (
+    AUTHENTICATION_FAILED_CODE,
     INTERNAL_ERROR_CODE,
     INTERNAL_SERVER_ERROR_MESSAGE,
     NOT_FOUND_CODE,
     NOT_FOUND_MESSAGE,
     RATE_LIMITED_CODE,
     RATE_LIMITED_MESSAGE,
+    SHAPE_ERROR_CODES,
     UNAUTHENTICATED_MESSAGE,
     VALIDATION_ERROR_CODE,
     VALIDATION_ERROR_MESSAGE,
@@ -50,7 +52,9 @@ def custom_exception_handler(exc: Exception, context: dict[str, Any]) -> Respons
     if isinstance(exc, ApplicationError):
         set_rollback()
         return Response(
-            error_envelope(exc.message, exc.code, exc.detail), status=exc.status_code
+            error_envelope(exc.message, exc.code, exc.detail),
+            status=exc.status_code,
+            headers=exc.headers,
         )
     exc = _to_drf_exception(exc)
     response = exception_handler(exc, context)
@@ -66,6 +70,8 @@ def custom_exception_handler(exc: Exception, context: dict[str, Any]) -> Respons
     api_exception = cast(exceptions.APIException, exc)
     _log_security_event(api_exception, context)
     response.data = _api_exception_envelope(api_exception)
+    if _is_of_content(api_exception):
+        response.status_code = HTTPStatus.UNPROCESSABLE_ENTITY
     return response
 
 
@@ -110,12 +116,31 @@ def _api_exception_envelope(exc: exceptions.APIException) -> dict[str, Any]:
             VALIDATION_ERROR_MESSAGE, VALIDATION_ERROR_CODE, {'fields': exc.detail}
         )
     if isinstance(exc, exceptions.Throttled):
-        message = exc.message if isinstance(exc, RateLimited) else RATE_LIMITED_MESSAGE
-        return error_envelope(message, RATE_LIMITED_CODE)
-    if isinstance(exc, exceptions.NotAuthenticated | exceptions.AuthenticationFailed):
-        # One single text: never which credential failed.
+        if isinstance(exc, RateLimited):
+            return error_envelope(exc.message, exc.code)
+        return error_envelope(RATE_LIMITED_MESSAGE, RATE_LIMITED_CODE)
+    if isinstance(exc, exceptions.NotAuthenticated):
         return error_envelope(UNAUTHENTICATED_MESSAGE, exc.default_code)
+    if isinstance(exc, exceptions.AuthenticationFailed):
+        # One single text and code, whichever credential failed and however.
+        return error_envelope(UNAUTHENTICATED_MESSAGE, AUTHENTICATION_FAILED_CODE)
     return error_envelope(str(exc.detail), exc.default_code)
+
+
+def _is_of_content(exc: exceptions.APIException) -> bool:
+    """A validation error whose every code is of content, none of shape."""
+    if not isinstance(exc, exceptions.ValidationError):
+        return False
+    return SHAPE_ERROR_CODES.isdisjoint(_codes(exc.get_codes()))
+
+
+def _codes(codes: Any) -> set[str]:
+    """The codes of a validation error, nested by field or flat."""
+    if isinstance(codes, dict):
+        return set().union(*map(_codes, codes.values()))
+    if isinstance(codes, list):
+        return set().union(*map(_codes, codes))
+    return {codes}
 
 
 def _log_security_event(exc: exceptions.APIException, context: dict[str, Any]) -> None:

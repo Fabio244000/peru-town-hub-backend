@@ -1,10 +1,12 @@
+from datetime import date
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
 from apps.accounts.constants import PhoneStatus
 from apps.accounts.models import User
-from tests.factories.accounts import UserFactory
+from tests.factories.accounts import SessionFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -77,3 +79,28 @@ def test_gives_each_user_its_own_public_uuid():
     second = UserFactory()
 
     assert first.uuid != second.uuid
+
+
+def test_the_database_rejects_a_negative_count_of_failed_logins():
+    with pytest.raises(
+        IntegrityError, match='accounts_user_failed_logins_non_negative'
+    ):
+        UserFactory(failed_logins=-1, failed_logins_on=date(2026, 12, 4))
+
+
+def test_the_database_rejects_failed_logins_without_their_day():
+    with pytest.raises(IntegrityError, match='accounts_user_failed_logins_day_set'):
+        UserFactory(failed_logins=1, failed_logins_on=None)
+
+
+def test_a_user_starts_without_failed_logins():
+    user = UserFactory()
+
+    assert (user.failed_logins, user.failed_logins_on) == (0, None)
+
+
+def test_the_database_rejects_two_sessions_with_the_same_uuid():
+    session = SessionFactory()
+
+    with pytest.raises(IntegrityError, match='accounts_session_uuid_unique'):
+        SessionFactory(uuid=session.uuid)

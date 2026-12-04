@@ -93,7 +93,7 @@ account_create_schema = extend_schema(
                 'access_token': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.access',
                 'refresh_token': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.refresh',
                 'token_type': TOKEN_TYPE,
-                'expires_in': 900,
+                'expires_in': 1800,
             },
             status=HTTPStatus.CREATED,
         ),
